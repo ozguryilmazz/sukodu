@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Sudoku ekran taslağı</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Segoe UI", Roboto, sans-serif; background: #E6E9F0; display: flex; gap: 40px; padding: 30px; align-items: flex-start; }
+  .wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .caption { font-size: 15px; color: #444; font-weight: 600; }
+  .phone { width: 380px; height: 800px; background: #FAFBFF; border-radius: 36px; border: 10px solid #1D1F26; overflow: hidden; position: relative; display: flex; flex-direction: column; }
+  .status { height: 30px; display: flex; justify-content: space-between; align-items: center; padding: 0 22px; font-size: 13px; color: #333; font-weight: 600; }
+  .title { text-align: center; font-size: 24px; font-weight: 700; color: #1D2B5C; margin: 14px 0 18px; letter-spacing: .5px; }
+  .info { display: flex; align-items: center; justify-content: space-between; padding: 0 14px 10px; }
+  .info .item { display: flex; flex-direction: column; align-items: center; min-width: 70px; }
+  .info .label { font-size: 11px; color: #8A90A2; text-transform: uppercase; letter-spacing: .6px; }
+  .info .value { font-size: 17px; font-weight: 700; color: #1D2B5C; margin-top: 2px; }
+  .info .value.bad { color: #D93F3F; }
+  .pause { width: 42px; height: 42px; border-radius: 50%; background: #E4EAFB; display: flex; align-items: center; justify-content: center; gap: 5px; }
+  .pause i { display: block; width: 5px; height: 16px; background: #3558C8; border-radius: 2px; }
+  .boardArea { position: relative; padding: 0 10px; }
+  .board { display: grid; grid-template-columns: repeat(9, 1fr); border: 2.5px solid #1D2B5C; width: 340px; height: 340px; background: #fff; }
+  .cell { display: flex; align-items: center; justify-content: center; font-size: 22px; border-right: 1px solid #C9CEDC; border-bottom: 1px solid #C9CEDC; color: #1D2B5C; font-weight: 600; }
+  .cell.br { border-right: 2.5px solid #1D2B5C; }
+  .cell.bb { border-bottom: 2.5px solid #1D2B5C; }
+  .cell.user { color: #3558C8; font-weight: 500; }
+  .cell.err { color: #D93F3F; background: #FBE3E3 !important; }
+  .cell.rel { background: #EEF2FC; }
+  .cell.same { background: #CCD8F6; }
+  .cell.sel { background: #9DB4F0; }
+  .actions { display: flex; justify-content: center; gap: 60px; margin: 26px 0 18px; }
+  .act { display: flex; flex-direction: column; align-items: center; gap: 6px; color: #3558C8; font-size: 13px; font-weight: 600; }
+  .act .ic { width: 54px; height: 54px; border-radius: 50%; background: #E4EAFB; display: flex; align-items: center; justify-content: center; font-size: 26px; }
+  .digits { display: flex; justify-content: center; gap: 4px; padding: 0 8px; }
+  .digit { width: 36px; height: 56px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 30px; color: #3558C8; font-weight: 500; }
+  .note { margin-top: auto; padding: 14px; font-size: 11px; color: #9096A8; text-align: center; }
+  /* Duraklatılmış görünüm */
+  .paused .boardArea .board { filter: blur(9px); }
+  .overlay { position: absolute; inset: 0 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+  .overlay .t { font-size: 24px; font-weight: 700; color: #1D2B5C; }
+  .overlay .btn { background: #3558C8; color: #fff; font-weight: 600; font-size: 17px; padding: 12px 34px; border-radius: 26px; display: flex; gap: 10px; align-items: center; }
+  .paused .digits, .paused .actions { opacity: .35; }
+</style>
+</head>
+<body>
+  <div class="wrap"><div class="caption">Oyun ekranı</div><div class="phone" id="p1"></div></div>
+  <div class="wrap"><div class="caption">Duraklatıldı (tahta bulanık)</div><div class="phone paused" id="p2"></div></div>
+<script>
+  const solution = ["534678912","672195348","198342567","859761423","426853791","713924856","961537284","287419635","345286179"];
+  const given    = ["53..7....","6..195...",".98....6.","8...6...3","4..8.3..1","7...2...6",".6....28.","...419..5","....8..79"];
+  // Oyuncunun girdiği rakamlar (mavi); (3,2) hatalı giriş (kırmızı).
+  const user = { "0,2":4, "0,3":6, "2,0":1, "2,6":5, "3,1":5, "4,4":5, "5,7":5, "6,3":5, "8,2":5, "1,1":7, "3,2":2, "4,1":2, "6,0":9 };
+  const sel = [4, 4];
+
+  function build(phone, paused) {
+    const selVal = 5;
+    let cells = "";
+    for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
+      const g = given[r][c] !== "." ? +given[r][c] : 0;
+      const u = user[r + "," + c] || 0;
+      const v = g || u;
+      const cls = ["cell"];
+      if (c === 2 || c === 5) cls.push("br");
+      if (r === 2 || r === 5) cls.push("bb");
+      if (u && !g) cls.push("user");
+      if (u && u !== +solution[r][c]) cls.push("err");
+      const related = r === sel[0] || c === sel[1] || (Math.floor(r/3) === Math.floor(sel[0]/3) && Math.floor(c/3) === Math.floor(sel[1]/3));
+      if (r === sel[0] && c === sel[1]) cls.push("sel");
+      else if (v === selVal) cls.push("same");
+      else if (related) cls.push("rel");
+      cells += `<div class="${cls.join(" ")}">${v || ""}</div>`;
+    }
+    // 5 rakamı tahtada 9 kez yerleşti, o yüzden listeden kalktı.
+    const digits = [1,2,3,4,6,7,8,9].map(d => `<div class="digit">${d}</div>`).join("");
+    phone.innerHTML = `
+      <div class="status"><span>11:42</span><span>▾ ▴ ▮ 87%</span></div>
+      <div class="title">SUDOKU</div>
+      <div class="info">
+        <div class="item"><span class="label">Kategori</span><span class="value">Orta</span></div>
+        <div class="item"><span class="label">Hata</span><span class="value bad">1/3</span></div>
+        <div class="item"><span class="label">Süre</span><span class="value">04:27</span></div>
+        <div class="pause">${paused ? '<span style="color:#3558C8;font-size:18px;margin-left:3px">▶</span>' : '<i></i><i></i>'}</div>
+      </div>
+      <div class="boardArea">
+        <div class="board">${cells}</div>
+        ${paused ? '<div class="overlay"><div class="t">Oyun duraklatıldı</div><div class="btn">▶ Devam et</div></div>' : ''}
+      </div>
+      <div class="actions">
+        <div class="act"><div class="ic">↶</div>Geri al</div>
+        <div class="act"><div class="ic">⌫</div>Sil</div>
+      </div>
+      <div class="digits">${digits}</div>
+      <div class="note">Taslak görünüm · gerçek uygulamada renkler ve yazı tipi biraz farklı olabilir</div>`;
+  }
+  build(document.getElementById("p1"), false);
+  build(document.getElementById("p2"), true);
+</script>
+</body>
+</html>
